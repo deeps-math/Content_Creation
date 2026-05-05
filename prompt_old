@@ -1,0 +1,16 @@
+def script_prompt(topic):
+    return f"""
+Write a short emotional 5-line poem about {topic}.
+Each line should be short and cinematic.
+"""
+
+def title_prompt(topic):
+    return f"""
+Write a viral YouTube Shorts title about {topic}.
+Keep it emotional and short.
+"""
+
+def hashtag_prompt(topic):
+    return f"""
+Give 10 viral hashtags for YouTube Shorts about {topic}.
+"""

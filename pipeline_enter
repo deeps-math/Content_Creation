@@ -1,0 +1,164 @@
+import os
+
+from generator import ask_llama
+from prompts import script_prompt, title_prompt, hashtag_prompt
+from image_generator import generate_images
+from voice_generator import generate_voice
+from ffmpeg_video import create_video
+from merge_audio import merge_audio
+from add_captions import generate_srt, add_subtitles
+
+
+# CONFIG
+IMAGE_FOLDER = "C:/Users/deepa/imageai/ComfyUI/output"
+AUDIO_FOLDER = "audio"
+
+FINAL_VIDEO = "final_video.mp4"
+FULL_AUDIO = "full_audio.mp3"
+SRT_FILE = "subs.srt"
+FINAL_OUTPUT = "final_with_captions.mp4"
+
+
+# -------------------------
+# HELPERS
+# -------------------------
+
+def wait_step(message):
+    input(f"\n👉 {message} (Press ENTER to continue...)")
+
+
+def get_audio_files():
+    files = [
+        os.path.join(AUDIO_FOLDER, f)
+        for f in os.listdir(AUDIO_FOLDER)
+        if f.endswith(".mp3")
+    ]
+    return sorted(files)
+
+
+def get_images(count):
+    images = [f for f in os.listdir(IMAGE_FOLDER) if f.endswith(".png")]
+
+    images = sorted(
+        images,
+        key=lambda x: os.path.getmtime(os.path.join(IMAGE_FOLDER, x))
+    )
+
+    images = images[-count:]
+    return [os.path.join(IMAGE_FOLDER, i) for i in images]
+
+
+# -------------------------
+# MAIN PIPELINE
+# -------------------------
+
+if __name__ == "__main__":
+
+    print("\n🚀 AI VIDEO PIPELINE STARTED\n")
+
+    # =========================
+    # STEP 1 — TEXT GENERATION
+    # =========================
+    topic = input("Enter topic: ")
+
+    print("\n🎬 Generating Script...\n")
+    script = ask_llama(script_prompt(topic))
+
+    print("\n🔥 Title...\n")
+    title = ask_llama(title_prompt(topic))
+
+    print("\n📢 Hashtags...\n")
+    hashtags = ask_llama(hashtag_prompt(topic))
+
+    # Save for reuse
+    with open("script.txt", "w", encoding="utf-8") as f:
+        f.write(script)
+
+    with open("meta.txt", "w", encoding="utf-8") as f:
+        f.write(f"Title:\n{title}\n\nHashtags:\n{hashtags}")
+
+    print("\n✅ Script saved to script.txt")
+    print("📝 You can edit it before continuing")
+
+    wait_step("Review script.txt")
+
+    # =========================
+    # STEP 2 — AUDIO
+    # =========================
+    with open("script.txt", "r", encoding="utf-8") as f:
+        script = f.read()
+
+    print("\n🎙 Generating Voice...\n")
+    audio_files = generate_voice(script)
+
+    if not audio_files:
+        print("❌ Audio generation failed")
+        exit()
+
+    print(f"✅ Created {len(audio_files)} audio files")
+
+    wait_step("Check audio folder")
+
+    # =========================
+    # STEP 3 — IMAGES
+    # =========================
+    print("\n🎨 Generating Images...\n")
+    images = generate_images(script)
+
+    if not images:
+        print("❌ Image generation failed")
+        exit()
+
+    print(f"✅ Created {len(images)} images")
+
+    wait_step("Check generated images")
+
+    # =========================
+    # STEP 4 — VIDEO
+    # =========================
+    print("\n🎬 Creating Video...\n")
+
+    audio_files = get_audio_files()
+    images = get_images(len(audio_files))
+
+    print(f"🎧 {len(audio_files)} audio")
+    print(f"🖼 {len(images)} images")
+
+    create_video(images, audio_files)
+
+    if not os.path.exists(FINAL_VIDEO):
+        print("❌ Video creation failed")
+        exit()
+
+    wait_step("Check final_video.mp4")
+
+    # =========================
+    # STEP 5 — MERGE AUDIO
+    # =========================
+    print("\n🎧 Merging Audio...\n")
+    merge_audio()
+
+    if not os.path.exists(FULL_AUDIO):
+        print("❌ Audio merge failed")
+        exit()
+
+    # =========================
+    # STEP 6 — SUBTITLES
+    # =========================
+    print("\n🧠 Generating Subtitles...\n")
+    generate_srt(FULL_AUDIO, SRT_FILE)
+
+    if not os.path.exists(SRT_FILE):
+        print("❌ Subtitle generation failed")
+        exit()
+
+    # =========================
+    # STEP 7 — FINAL VIDEO
+    # =========================
+    print("\n🎬 Adding Captions...\n")
+    add_subtitles(FINAL_VIDEO, SRT_FILE, FINAL_OUTPUT)
+
+    print("\n🔥 ALL DONE!")
+    print("🎬 Final video:", FINAL_OUTPUT)
+    print("\n📝 Title:", title)
+    print("📢 Hashtags:", hashtags)
